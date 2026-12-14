@@ -9,6 +9,7 @@ import 'package:media_station/services/batch_service.dart';
 import 'package:media_station/services/favorites_store.dart';
 import 'package:media_station/services/history_store.dart';
 import 'package:media_station/services/request_service.dart';
+import 'package:media_station/services/search_controller.dart';
 import 'package:media_station/services/sync/sync_crypto.dart';
 import 'package:media_station/services/sync/sync_manager.dart';
 import 'package:media_station/sources/bilibili/bilibili_api.dart';
@@ -379,6 +380,9 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: MediaStationDialog(
+              ownModal: false,
+              session: StationSession(
+                  MediaSearchController(netease: netease, bilibili: bilibili)),
               ctx: ctx,
               netease: netease,
               bilibili: bilibili,

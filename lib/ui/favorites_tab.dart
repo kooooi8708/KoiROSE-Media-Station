@@ -8,6 +8,14 @@ import '../model/media_item.dart';
 import '../services/favorites_store.dart';
 import '../services/request_service.dart';
 import 'result_row.dart';
+import 'list_pager.dart';
+
+/// 由插件会话持有。筛选和页码属于用户的浏览状态，不能跟随页签销毁。
+class FavoriteViewState {
+  String filter = FavoriteFilterGroup.all;
+  int page = 1;
+  final Map<String, double> offsets = <String, double>{};
+}
 
 /// 收藏页签（07-media-station.md §5.7，设计图“收藏与链接”）。
 ///
@@ -16,11 +24,13 @@ import 'result_row.dart';
 class FavoritesTab extends StatefulWidget {
   const FavoritesTab({
     super.key,
+    required this.view,
     required this.favoritesStore,
     required this.requestService,
     required this.onItemPrimaryTap,
   });
 
+  final FavoriteViewState view;
   final FavoritesStore favoritesStore;
   final RequestService requestService;
   final void Function(MediaItem item) onItemPrimaryTap;
@@ -32,8 +42,8 @@ class FavoritesTab extends StatefulWidget {
 class _FavoritesTabState extends State<FavoritesTab> {
   static const int _pageSize = 10;
 
-  String _filterGroup = FavoriteFilterGroup.all;
-  int _page = 1;
+  String get _filterGroup => widget.view.filter;
+  int get _page => widget.view.page;
 
   @override
   void initState() {
@@ -52,7 +62,8 @@ class _FavoritesTabState extends State<FavoritesTab> {
         final totalPages = filtered.isEmpty
             ? 1
             : ((filtered.length + _pageSize - 1) ~/ _pageSize);
-        final safePage = _page > totalPages ? totalPages : (_page < 1 ? 1 : _page);
+        final safePage =
+            _page > totalPages ? totalPages : (_page < 1 ? 1 : _page);
         final start = (safePage - 1) * _pageSize;
         final end = start + _pageSize > filtered.length
             ? filtered.length
@@ -71,17 +82,14 @@ class _FavoritesTabState extends State<FavoritesTab> {
                   Expanded(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: _buildFilterChips(),
-                      ),
+                      child: Row(children: _buildFilterChips()),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    MediaStationL10n.trf(
-                      '{count} 项',
-                      <String, String>{'count': '${filtered.length}'},
-                    ),
+                    MediaStationL10n.trf('{count} 项', <String, String>{
+                      'count': '${filtered.length}',
+                    }),
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.onSurfaceVariant,
@@ -93,11 +101,19 @@ class _FavoritesTabState extends State<FavoritesTab> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _buildBody(colors, totalActive, pageItems),
+                child: _buildBody(colors, totalActive, pageItems, safePage),
               ),
             ),
             if (filtered.isNotEmpty)
-              _buildPagination(colors, safePage, totalPages),
+              ListPager(
+                page: safePage,
+                totalPages: totalPages,
+                onChange: (int value) {
+                  setState(() {
+                    widget.view.page = value;
+                  });
+                },
+              ),
           ],
         );
       },
@@ -123,8 +139,8 @@ class _FavoritesTabState extends State<FavoritesTab> {
           onSelected: (bool selected) {
             if (!selected) return;
             setState(() {
-              _filterGroup = group;
-              _page = 1;
+              widget.view.filter = group;
+              widget.view.page = 1;
             });
           },
         ),
@@ -137,6 +153,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
     RoseColors colors,
     int totalActive,
     List<Favorite> pageItems,
+    int page,
   ) {
     if (totalActive == 0) {
       return RoseEmptyState(
@@ -152,87 +169,94 @@ class _FavoritesTabState extends State<FavoritesTab> {
       );
     }
 
+    final slot = '${_filterGroup}_$page';
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: ListenableBuilder(
-        listenable: widget.requestService,
-        builder: (BuildContext context, Widget? _) {
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            itemCount: pageItems.length,
-            itemBuilder: (BuildContext context, int index) {
-              final fav = pageItems[index];
-              final item = fav.toMediaItem();
-              return MediaResultRow(
-                item: item,
-                requestStatus: widget.requestService.statusOf(item),
-                showDivider: index > 0,
-                showKindBadge: true,
-                showFavoriteButton: true,
-                isFavorite: true,
-                onToggleFavorite: () {
-                  widget.favoritesStore.remove(fav.key);
+      child: _FavoriteList(
+          key: Key('favorites_${widget.favoritesStore.currentUid}_$slot'),
+          view: widget.view,
+          slot: slot,
+          builder: (ScrollController scroll) => ListView.builder(
+                controller: scroll,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                itemCount: pageItems.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final fav = pageItems[index];
+                  final item = fav.toMediaItem();
+                  final service = widget.requestService;
+                  String? previous;
+                  Widget? cached;
+                  return ListenableBuilder(
+                    listenable: service,
+                    builder: (BuildContext context, Widget? _) {
+                      final status = service.statusOf(item);
+                      if (previous == status && cached != null) return cached!;
+                      previous = status;
+                      cached = MediaResultRow(
+                        item: item,
+                        requestStatus: status,
+                        showDivider: index > 0,
+                        showKindBadge: true,
+                        showFavoriteButton: true,
+                        isFavorite: true,
+                        onToggleFavorite: () {
+                          widget.favoritesStore.remove(fav.key);
+                        },
+                        onPrimaryTap: () => widget.onItemPrimaryTap(item),
+                      );
+                      return cached!;
+                    },
+                  );
                 },
-                onPrimaryTap: () => widget.onItemPrimaryTap(item),
-              );
-            },
-          );
-        },
-      ),
+              )),
     );
   }
+}
 
-  Widget _buildPagination(RoseColors colors, int page, int totalPages) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              MediaStationL10n.trf(
-                '第 {page} / {total} 页',
-                <String, String>{
-                  'page': '$page',
-                  'total': '$totalPages',
-                },
-              ),
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Tooltip(
-            message: MediaStationL10n.t('上一页'),
-            child: IconButton(
-              icon: const Icon(RoseIcons.arrowBack, size: 18),
-              onPressed: page > 1
-                  ? () {
-                      setState(() {
-                        _page = page - 1;
-                      });
-                    }
-                  : null,
-            ),
-          ),
-          Tooltip(
-            message: MediaStationL10n.t('下一页'),
-            child: IconButton(
-              icon: const Icon(RoseIcons.chevronRight, size: 18),
-              onPressed: page < totalPages
-                  ? () {
-                      setState(() {
-                        _page = page + 1;
-                      });
-                    }
-                  : null,
-            ),
-          ),
-        ],
-      ),
+// 只有筛选、账号或页码变化才替换滚动控制器，点播状态变化不会重建列表。
+class _FavoriteList extends StatefulWidget {
+  const _FavoriteList(
+      {super.key,
+      required this.view,
+      required this.slot,
+      required this.builder});
+  final FavoriteViewState view;
+  final String slot;
+  final Widget Function(ScrollController scroll) builder;
+  @override
+  State<_FavoriteList> createState() => _FavoriteListState();
+}
+
+class _FavoriteListState extends State<_FavoriteList> {
+  late final ScrollController _scroll;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll = ScrollController(
+      initialScrollOffset: widget.view.offsets[widget.slot] ?? 0.0,
+      keepScrollOffset: false,
     );
+    _scroll.addListener(_save);
+  }
+
+  void _save() {
+    if (!_scroll.hasClients) return;
+    final offset = _scroll.offset;
+    widget.view.offsets[widget.slot] = offset < 0 ? 0.0 : offset;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_scroll);
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_save);
+    _scroll.dispose();
+    super.dispose();
   }
 }

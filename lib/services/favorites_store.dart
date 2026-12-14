@@ -51,6 +51,7 @@ class FavoritesStore extends ChangeNotifier {
   Timer? _saveTimer;
 
   bool get isLoaded => _loaded;
+  bool get readyForCurrentUser => _loaded && _loadedUid == currentUid;
   String get currentUid => _normalizeUid(uidProvider());
   String get storagePath => 'favorites/$currentUid.json';
 
@@ -91,11 +92,13 @@ class FavoritesStore extends ChangeNotifier {
       await _writeForUid(_loadedUid!);
     }
     _cancelSaveTimer();
+    _loaded = false;
     _records.clear();
     _loadedUid = uid;
 
     try {
       final bytes = await storage.readFile('favorites/$uid.json');
+      if (_disposed || _loadedUid != uid) return;
       if (bytes != null && bytes.isNotEmpty) {
         final raw = utf8.decode(bytes);
         final decoded = jsonDecode(raw);

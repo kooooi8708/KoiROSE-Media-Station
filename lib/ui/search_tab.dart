@@ -44,7 +44,9 @@ class _SearchTabState extends State<SearchTab> {
   @override
   void initState() {
     super.initState();
-    _inputController = TextEditingController(text: widget.controller.keyword);
+    _inputController = TextEditingController(
+      text: widget.controller.draft ?? widget.controller.keyword,
+    );
   }
 
   @override
@@ -54,6 +56,7 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   void _handleInputChanged(String raw) {
+    widget.controller.draft = raw;
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return;
     if (LinkResolver.looksLikeBilibiliInput(trimmed) &&
@@ -91,7 +94,7 @@ class _SearchTabState extends State<SearchTab> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: RoseSearchField(
                 controller: _inputController,
-                autofocus: true,
+                autofocus: !ctrl.hasSearched,
                 hintText: isBili
                     ? MediaStationL10n.t('搜索，或粘贴链接、BV 号')
                     : MediaStationL10n.t('搜索，或粘贴链接'),
@@ -126,7 +129,7 @@ class _SearchTabState extends State<SearchTab> {
             ),
             if (isBili && !widget.isBilibiliLoggedIn)
               _buildUnloggedHint(colors),
-            if (ctrl.hasSearched && ctrl.currentPageItems.isNotEmpty)
+            if (ctrl.hasSearched && ctrl.hasPageItems)
               _buildPagination(colors, ctrl),
           ],
         );
@@ -166,7 +169,7 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   Widget _buildBody(RoseColors colors, MediaSearchController ctrl) {
-    if (ctrl.loading && ctrl.currentPageItems.isEmpty) {
+    if (ctrl.loading && !ctrl.hasPageItems) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -204,32 +207,44 @@ class _SearchTabState extends State<SearchTab> {
         color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: ListenableBuilder(
-        listenable: widget.requestService,
-        builder: (BuildContext context, Widget? _) {
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            itemCount: items.length,
-            itemBuilder: (BuildContext context, int index) {
-              final item = items[index];
-              final fav = widget.isFavoriteFn != null
-                  ? widget.isFavoriteFn!(item)
-                  : false;
-              return MediaResultRow(
-                item: item,
-                requestStatus: widget.requestService.statusOf(item),
-                showDivider: index > 0,
-                showFavoriteButton: widget.showFavoriteButton,
-                isFavorite: fav,
-                onToggleFavorite: widget.onToggleFavorite == null
-                    ? null
-                    : () => widget.onToggleFavorite!(item),
-                onPrimaryTap: () => widget.onItemPrimaryTap(item),
-              );
-            },
-          );
-        },
-      ),
+      child: _ResultViewport(
+          key: Key('results_${ctrl.searchId}_${ctrl.page}'),
+          controller: ctrl,
+          builder: (ScrollController scroll) => ListView.builder(
+                controller: scroll,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                itemCount: items.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final item = items[index];
+                  final fav = widget.isFavoriteFn != null
+                      ? widget.isFavoriteFn!(item)
+                      : false;
+                  final service = widget.requestService;
+                  String? previous;
+                  Widget? cached;
+                  return ListenableBuilder(
+                    listenable: service,
+                    builder: (BuildContext context, Widget? _) {
+                      final status = service.statusOf(item);
+                      if (previous == status && cached != null) return cached!;
+                      previous = status;
+                      cached = MediaResultRow(
+                        item: item,
+                        requestStatus: status,
+                        showDivider: index > 0,
+                        showFavoriteButton: widget.showFavoriteButton,
+                        isFavorite: fav,
+                        onToggleFavorite: widget.onToggleFavorite == null
+                            ? null
+                            : () => widget.onToggleFavorite!(item),
+                        onPrimaryTap: () => widget.onItemPrimaryTap(item),
+                      );
+                      return cached!;
+                    },
+                  );
+                },
+              )),
     );
   }
 
@@ -279,17 +294,11 @@ class _SearchTabState extends State<SearchTab> {
         children: <Widget>[
           Expanded(
             child: Text(
-              MediaStationL10n.trf(
-                '第 {page} / {total} 页',
-                <String, String>{
-                  'page': '${ctrl.page}',
-                  'total': '${ctrl.totalPages}',
-                },
-              ),
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.onSurfaceVariant,
-              ),
+              MediaStationL10n.trf('第 {page} / {total} 页', <String, String>{
+                'page': '${ctrl.page}',
+                'total': '${ctrl.totalPages}',
+              }),
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
             ),
           ),
           Tooltip(
@@ -313,10 +322,7 @@ class _SearchTabState extends State<SearchTab> {
 }
 
 class _SourceSegment extends StatelessWidget {
-  const _SourceSegment({
-    required this.source,
-    required this.onChanged,
-  });
+  const _SourceSegment({required this.source, required this.onChanged});
 
   final String source;
   final void Function(String source) onChanged;
@@ -340,7 +346,8 @@ class _SourceSegment extends StatelessWidget {
               child: Container(
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                color: isNetease ? colors.secondaryContainer : Colors.transparent,
+                color:
+                    isNetease ? colors.secondaryContainer : Colors.transparent,
                 alignment: Alignment.center,
                 child: Text(
                   MediaStationL10n.t('网易云'),
@@ -359,7 +366,8 @@ class _SourceSegment extends StatelessWidget {
               child: Container(
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                color: !isNetease ? colors.secondaryContainer : Colors.transparent,
+                color:
+                    !isNetease ? colors.secondaryContainer : Colors.transparent,
                 alignment: Alignment.center,
                 child: Text(
                   MediaStationL10n.t('哔哩哔哩'),
@@ -377,5 +385,47 @@ class _SourceSegment extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// 只在切换结果页或重新打开时创建，首次布局直接使用保存的偏移。
+class _ResultViewport extends StatefulWidget {
+  const _ResultViewport(
+      {super.key, required this.controller, required this.builder});
+  final MediaSearchController controller;
+  final Widget Function(ScrollController scroll) builder;
+  @override
+  State<_ResultViewport> createState() => _ResultViewportState();
+}
+
+class _ResultViewportState extends State<_ResultViewport> {
+  late final ScrollController _scroll;
+  late final int _search;
+  late final int _page;
+
+  @override
+  void initState() {
+    super.initState();
+    final ctrl = widget.controller;
+    _search = ctrl.searchId;
+    _page = ctrl.page;
+    _scroll = ScrollController(
+        initialScrollOffset: ctrl.scrollOffset, keepScrollOffset: false);
+    _scroll.addListener(_saveOffset);
+  }
+
+  void _saveOffset() {
+    if (_scroll.hasClients)
+      widget.controller.rememberOffset(_search, _page, _scroll.offset);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_scroll);
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_saveOffset);
+    _scroll.dispose();
+    super.dispose();
   }
 }

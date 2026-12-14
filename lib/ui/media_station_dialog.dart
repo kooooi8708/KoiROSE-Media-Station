@@ -8,6 +8,7 @@ import '../services/batch_service.dart';
 import '../services/favorites_store.dart';
 import '../services/history_store.dart';
 import '../services/request_service.dart';
+import '../services/playlist_controller.dart';
 import '../services/search_controller.dart';
 import '../services/sync/sync_manager.dart';
 import '../sources/bilibili/bilibili_source.dart';
@@ -20,6 +21,39 @@ import 'favorites_tab.dart';
 import 'link_tab.dart';
 import 'search_tab.dart';
 
+class StationSession {
+  StationSession(this.search);
+  final MediaSearchController search;
+  int tab = 0;
+  PlaylistController? playlist;
+  String? playlistUid;
+  bool inPlaylist = false;
+  DateTime? playlistFetched;
+
+  void checkPlaylistOwner(String uid) {
+    if (playlistUid == uid) return;
+    playlist?.dispose();
+    playlist = null;
+    playlistUid = uid;
+    inPlaylist = false;
+  }
+
+  final Map<String, FavoriteViewState> _favoriteViews =
+      <String, FavoriteViewState>{};
+
+  FavoriteViewState favoritesFor(String uid) {
+    final saved = _favoriteViews[uid];
+    if (saved != null) return saved;
+    final view = FavoriteViewState();
+    _favoriteViews[uid] = view;
+    return view;
+  }
+
+  void Function(bool visible)? onPanelChanged;
+  BuildContext? active;
+  bool canClose = false;
+}
+
 /// 点歌台主对话框内容区（由宿主 `showRoseAdaptiveModal` 承载外壳）。
 ///
 /// 包含“搜索”“收藏”“链接”三个页签，以及歌单/专辑/多 P 原地内页。
@@ -27,6 +61,8 @@ class MediaStationDialog extends StatefulWidget {
   const MediaStationDialog({
     super.key,
     required this.ctx,
+    required this.session,
+    required this.ownModal,
     required this.netease,
     required this.bilibili,
     required this.linkResolver,
@@ -39,6 +75,8 @@ class MediaStationDialog extends StatefulWidget {
   });
 
   final RoseContext ctx;
+  final StationSession session;
+  final bool ownModal;
   final NeteaseSource netease;
   final BilibiliSource bilibili;
   final LinkResolver linkResolver;
@@ -55,7 +93,12 @@ class MediaStationDialog extends StatefulWidget {
 
 class _MediaStationDialogState extends State<MediaStationDialog> {
   late final MediaSearchController _searchController;
-  int _tabIndex = 0;
+  int get _tabIndex => widget.session.tab;
+  set _tabIndex(int value) {
+    widget.session.tab = value;
+  }
+
+  bool _deciding = false;
   String? _pendingLink;
   MediaCollectionDetail? _activeCollection;
   bool _openingCollection = false;
@@ -63,10 +106,14 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
   @override
   void initState() {
     super.initState();
-    _searchController = MediaSearchController(
-      netease: widget.netease,
-      bilibili: widget.bilibili,
-    );
+    _searchController = widget.session.search;
+    widget.session.checkPlaylistOwner(widget.favoritesStore.currentUid);
+    if (widget.session.inPlaylist) {
+      _activeCollection = widget.session.playlist?.detail;
+    }
+    widget.session.active = context;
+    widget.session.canClose = widget.ownModal;
+    widget.session.onPanelChanged?.call(true);
     widget.favoritesStore.ensureLoaded();
     widget.syncManager?.onDialogOpened();
   }
@@ -74,7 +121,11 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
   @override
   void dispose() {
     widget.syncManager?.onDialogClosed();
-    _searchController.dispose();
+    if (widget.session.active == context) {
+      widget.session.active = null;
+      widget.session.onPanelChanged?.call(false);
+      widget.session.canClose = false;
+    }
     super.dispose();
   }
 
@@ -89,15 +140,12 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
         item.kind == MediaItemKind.video &&
         item.pageNumber == null &&
         !item.isKetang) {
-      setState(() {
-        _openingCollection = true;
-      });
+      if (_deciding) return;
+      _deciding = true;
       try {
         final decision = await widget.bilibili.decide(item);
         if (!mounted) return;
-        setState(() {
-          _openingCollection = false;
-        });
+
         if (decision.shouldOpenCollection && decision.collection != null) {
           setState(() {
             _activeCollection = decision.collection;
@@ -109,10 +157,10 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
         }
       } catch (e) {
         if (!mounted) return;
-        setState(() {
-          _openingCollection = false;
-        });
+
         widget.ctx.host.ui.toast(e.toString());
+      } finally {
+        _deciding = false;
       }
       return;
     }
@@ -125,19 +173,58 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
     }
   }
 
+  void _showDetail(MediaCollectionDetail detail) {
+    final session = widget.session;
+    session.checkPlaylistOwner(widget.favoritesStore.currentUid);
+    if (detail.item.kind == MediaItemKind.playlist) {
+      final old = session.playlist;
+      final same = old != null && old.detail.item.key == detail.item.key;
+      final source = widget.netease;
+      final next = PlaylistController(
+          detail, (List<String> ids) => source.loadTracksByIds(ids));
+      if (same) next.offsets.addAll(old.offsets);
+      final saved = same ? old.page : 1;
+      next.page = saved > next.totalPages ? next.totalPages : saved;
+      old?.dispose();
+      session.playlist = next;
+      session.playlistFetched = DateTime.now();
+      session.inPlaylist = true;
+      next.goTo(next.page);
+    }
+    setState(() {
+      _openingCollection = false;
+      _activeCollection = detail;
+    });
+  }
+
   Future<void> _openCollectionFor(MediaItem item) async {
+    if (_openingCollection) return;
+    final session = widget.session;
+    session.checkPlaylistOwner(widget.favoritesStore.currentUid);
+    final saved = session.playlist;
+    final fetched = session.playlistFetched;
+    // 主动返回再进入时短期复用详情。只关闭面板时直接在 initState 恢复，不限时。
+    if (saved != null &&
+        saved.detail.item.key == item.key &&
+        fetched != null &&
+        DateTime.now().difference(fetched).inMinutes < 5) {
+      session.inPlaylist = true;
+      setState(() {
+        _activeCollection = saved.detail;
+      });
+      return;
+    }
     setState(() {
       _openingCollection = true;
     });
     try {
       final detail = item.source == MediaSourceId.bilibili
           ? await widget.bilibili.drillDown(item)
-          : await widget.netease.drillDown(item);
+          : item.kind == MediaItemKind.playlist
+              ? await widget.netease.api.pagedPlaylistDetail(item.mediaId)
+              : await widget.netease.drillDown(item);
       if (!mounted) return;
-      setState(() {
-        _openingCollection = false;
-        _activeCollection = detail;
-      });
+      _showDetail(detail);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -157,28 +244,23 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
           child: _openingCollection
               ? const Center(child: CircularProgressIndicator())
               : _activeCollection != null
-                  ? ListenableBuilder(
-                      listenable: widget.favoritesStore,
-                      builder: (BuildContext context, Widget? _) {
-                        final col = _activeCollection!;
-                        return CollectionPage(
-                          key: const Key('media_station_collection'),
-                          detail: col,
-                          requestService: widget.requestService,
-                          batchService: widget.batchService,
-                          showFavoriteButton: col.item.isFavoritable,
-                          isFavorite: widget.favoritesStore.hasItem(col.item),
-                          onToggleFavorite: () => _toggleFavorite(col.item),
-                          onBack: () {
-                            setState(() {
-                              _activeCollection = null;
-                            });
-                          },
-                          onLoadMoreTracks: (List<String> ids) {
-                            return widget.netease.loadTracksByIds(ids);
-                          },
-                        );
+                  ? CollectionPage(
+                      key: const Key('media_station_collection'),
+                      detail: _activeCollection!,
+                      requestService: widget.requestService,
+                      batchService: widget.batchService,
+                      favoritesStore: widget.favoritesStore,
+                      onToggleFavorite: _toggleFavorite,
+                      onBack: () {
+                        setState(() {
+                          widget.session.inPlaylist = false;
+                          _activeCollection = null;
+                        });
                       },
+                      playlist:
+                          _activeCollection!.item.kind == MediaItemKind.playlist
+                              ? widget.session.playlist
+                              : null,
                     )
                   : Column(
                       key: const Key('media_station_tabs'),
@@ -233,10 +315,7 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
                                     final auth = widget.biliAuth;
                                     if (auth == null) {
                                       return _buildSearchTab(
-                                        context,
-                                        false,
-                                        null,
-                                      );
+                                          context, false, null);
                                     }
                                     return ListenableBuilder(
                                       listenable: auth,
@@ -254,8 +333,9 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
                               : _tabIndex == 1
                                   ? FavoritesTab(
                                       key: const Key(
-                                        'media_station_tab_favorites',
-                                      ),
+                                          'media_station_tab_favorites'),
+                                      view: widget.session.favoritesFor(
+                                          widget.favoritesStore.currentUid),
                                       favoritesStore: widget.favoritesStore,
                                       requestService: widget.requestService,
                                       onItemPrimaryTap: _handleItemPrimaryTap,
@@ -266,12 +346,7 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
                                       requestService: widget.requestService,
                                       historyStore: widget.historyStore,
                                       initialLink: _pendingLink,
-                                      onOpenCollection:
-                                          (MediaCollectionDetail detail) {
-                                        setState(() {
-                                          _activeCollection = detail;
-                                        });
-                                      },
+                                      onOpenCollection: _showDetail,
                                     ),
                         ),
                       ],
@@ -308,14 +383,17 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
   Future<void> _openBilibiliLogin(BuildContext context) async {
     final auth = widget.biliAuth;
     if (auth == null) return;
-    await widget.ctx.host.ui.showModal<void>(
-      context,
-      title: MediaStationL10n.t('登录哔哩哔哩'),
-      builder: (BuildContext _) => BilibiliLoginDialog(
-        authStore: auth,
-        api: widget.bilibili.api,
-      ),
-    );
+    widget.session.canClose = false;
+    try {
+      await widget.ctx.host.ui.showModal<void>(
+        context,
+        title: MediaStationL10n.t('登录哔哩哔哩'),
+        builder: (BuildContext _) =>
+            BilibiliLoginDialog(authStore: auth, api: widget.bilibili.api),
+      );
+    } finally {
+      if (mounted) widget.session.canClose = widget.ownModal;
+    }
   }
 
   void _toggleFavorite(MediaItem item) {

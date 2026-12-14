@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
@@ -309,6 +310,14 @@ final class FakeStorageHost implements StorageHost {
 
 final class FakeMediaHost implements MediaHost {
   RoseMedia? currentValue;
+
+  void setCurrent(RoseMedia? value) {
+    currentValue = value;
+    _changes.add(value);
+  }
+
+  bool get hasPlaybackListeners => _changes.hasListener;
+
   List<RoseQueueItem> queueValue = const [];
   ({bool allowed, String? reason}) canRequestValue = (allowed: true, reason: null);
   bool canSeekValue = false;
@@ -490,6 +499,8 @@ final class FakeMessageHost implements MessageHost {
 }
 
 final class FakeUiHost implements UiHost {
+  Future<void> Function(BuildContext, WidgetBuilder)? present;
+  Future<void> Function(BuildContext, WidgetBuilder)? presentPanel;
   final List<String> toasts = [];
   String? clipboardText;
   Uri? lastOpenedUrl;
@@ -513,16 +524,20 @@ final class FakeUiHost implements UiHost {
     required String title,
     required WidgetBuilder builder,
     double maxDialogWidth = 560,
-  }) async =>
-      null;
+  }) async {
+    await present?.call(context, builder);
+    return null;
+  }
 
   @override
   Future<T?> showPanel<T>(
     BuildContext context, {
     required String title,
     required WidgetBuilder builder,
-  }) async =>
-      null;
+  }) async {
+    await presentPanel?.call(context, builder);
+    return null;
+  }
 
   @override
   Future<void> openUrl(Uri url) async {
@@ -649,6 +664,8 @@ final class FakeRoseSettings implements RoseSettings {
 }
 
 final class FakeRoseHost implements RoseHost {
+  @override
+  PrefsHost get prefs => throw UnimplementedError();
   FakeRoseHost({
     FakeNetHost? net,
     FakeCryptoHost? crypto,
@@ -807,6 +824,7 @@ final class FakeRosePipelines implements RosePipelines {
 final class FakeRoseSlots implements RoseSlots {
   final Map<String, List<Object>> added = {};
   final Map<String, SlotReplaceBuilder> replaced = {};
+  final Map<String, SlotWrapBuilder> wrapped = {};
 
   @override
   Disposable add<T extends Object>(
@@ -823,8 +841,10 @@ final class FakeRoseSlots implements RoseSlots {
     String slotName,
     SlotWrapBuilder builder, {
     int order = 0,
-  }) =>
-      Disposable.empty;
+  }) {
+    wrapped[slotName] = builder;
+    return Disposable.from(() => wrapped.remove(slotName));
+  }
 
   @override
   Disposable replace(
@@ -906,7 +926,7 @@ final class FakeRoseContext implements RoseContext {
   void invalidate(Hook<Object?, Object?> hook, [Iterable<Object> keys = const []]) {}
 
   @override
-  RoseAssets get assets => throw StateError('测试环境没有扩展资源');
+  final RoseAssets assets = _FixtureAssets();
 
   void disposeAll() {
     for (final d in _owned.reversed) {
@@ -967,4 +987,26 @@ final class FakeSystemHost implements SystemHost {
 
   @override
   Future<bool> setLaunchAtLogin(bool enabled) async => false;
+}
+
+
+final class _FixtureAssets implements RoseAssets {
+  @override
+  RoseAsset image(String path) => _FixtureImage(path);
+  @override
+  RoseAsset font(String path) => throw UnimplementedError();
+  @override
+  RoseAsset sound(String path) => throw UnimplementedError();
+  @override
+  RoseAsset data(String path) => throw UnimplementedError();
+}
+
+final class _FixtureImage implements RoseAsset {
+  _FixtureImage(this.path);
+  @override
+  final String path;
+  @override
+  String get family => '';
+  @override
+  Future<Uint8List> read() async => File('assets/$path').readAsBytesSync();
 }

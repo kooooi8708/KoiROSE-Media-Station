@@ -23,6 +23,23 @@ class MediaSearchController extends ChangeNotifier {
   bool _loading = false;
   String? _error;
 
+  // 每次搜索使用独立的偏移表，避免旧列表卸载时覆盖新结果。
+  final Map<int, double> _offsets = <int, double>{};
+  int get searchId => _seq;
+  double get scrollOffset => _offsets[_page] ?? 0.0;
+  void rememberOffset(int search, int page, double offset) {
+    if (search == _seq) _offsets[page] = offset < 0 ? 0.0 : offset;
+  }
+
+  bool get hasPageItems => (_page - 1) * pageSize < _buffer.length;
+
+  String? draft;
+  @override
+  void dispose() {
+    _seq++;
+    super.dispose();
+  }
+
   int _seq = 0;
   int _page = 1;
   int _totalCount = 0;
@@ -49,7 +66,8 @@ class MediaSearchController extends ChangeNotifier {
   List<MediaItem> get currentPageItems {
     final start = (_page - 1) * pageSize;
     if (start >= _buffer.length) return const <MediaItem>[];
-    final end = start + pageSize > _buffer.length ? _buffer.length : start + pageSize;
+    final end =
+        start + pageSize > _buffer.length ? _buffer.length : start + pageSize;
     return _buffer.sublist(start, end);
   }
 
@@ -178,6 +196,7 @@ class MediaSearchController extends ChangeNotifier {
   }
 
   void _resetResults() {
+    _offsets.clear();
     _buffer.clear();
     _page = 1;
     _totalCount = 0;

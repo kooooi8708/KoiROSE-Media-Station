@@ -1,14 +1,17 @@
 import 'package:flutter/widgets.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import 'services/search_controller.dart';
 import 'l10n.dart';
 import 'services/batch_service.dart';
 import 'services/favorites_store.dart';
 import 'services/history_store.dart';
 import 'services/input_trigger.dart';
 import 'services/loop_controller.dart';
+import 'services/playback_favorites.dart';
 import 'services/request_service.dart';
 import 'services/shuffle_controller.dart';
+import 'services/station_shortcut.dart';
 import 'services/sync/sync_client.dart';
 import 'services/sync/sync_crypto.dart';
 import 'services/sync/sync_manager.dart';
@@ -23,6 +26,9 @@ import 'sources/netease/netease_source.dart';
 import 'sources/radio_source.dart';
 import 'ui/bilibili_login_dialog.dart';
 import 'ui/media_station_dialog.dart';
+import 'ui/station_orb.dart';
+import 'ui/panel_anchor.dart';
+import 'ui/playback_heart.dart';
 import 'ui/shuffle_range_dialog.dart';
 import 'ui/sync_setup_dialog.dart';
 
@@ -35,12 +41,19 @@ class MediaStationPlugin implements RosePlugin {
   PluginManifest get manifest => const PluginManifest(
         id: 'imw.media-station',
         name: '点歌台',
-        version: '1.2.1',
-        api: '^1.0.0',
+        version: '1.5.2',
+        api: '^1.2.0',
       );
+
+  bool _running = false;
 
   @override
   void activate(RoseContext ctx) {
+    if (_running) return;
+    _running = true;
+    ctx.own(Disposable.from(() {
+      _running = false;
+    }));
     MediaStationL10n.attach(ctx.host.i18n);
 
     // 向宿主贡献三语语言包（清单、命令、设置与界面文案）
@@ -66,10 +79,7 @@ class MediaStationPlugin implements RosePlugin {
       ),
     );
 
-    final neteaseApi = NeteaseApi(
-      net: ctx.host.net,
-      crypto: ctx.host.crypto,
-    );
+    final neteaseApi = NeteaseApi(net: ctx.host.net, crypto: ctx.host.crypto);
     final netease = NeteaseSource(
       api: neteaseApi,
       lyricOptionProvider: () =>
@@ -213,6 +223,9 @@ class MediaStationPlugin implements RosePlugin {
     loopController.onStateChanged = registerLoopCommand;
     shuffleController.onStateChanged = registerShuffleCommand;
 
+    final playback = PlaybackFavorites(ctx, favoritesStore, requestService);
+    ctx.own(Disposable.from(playback.dispose));
+
     void onFavoritesChanged() {
       shuffleController.syncRangeDescription();
     }
@@ -252,6 +265,7 @@ class MediaStationPlugin implements RosePlugin {
         ],
         (RoseEvent e) {
           if (e.type == RoseEventTypes.roomEntered) {
+            playback.refresh();
             final roomId = (e.data['roomId'] ?? e.data['id'] ?? '').toString();
             loopController.handleRoomEntered(roomId);
             shuffleController.handleRoomEntered(roomId);
@@ -380,10 +394,8 @@ class MediaStationPlugin implements RosePlugin {
               await ctx.host.ui.showModal<void>(
                 c.context,
                 title: MediaStationL10n.t('登录哔哩哔哩'),
-                builder: (BuildContext _) => BilibiliLoginDialog(
-                  authStore: biliAuth,
-                  api: biliApi,
-                ),
+                builder: (BuildContext _) =>
+                    BilibiliLoginDialog(authStore: biliAuth, api: biliApi),
               );
             },
           ),
@@ -441,9 +453,8 @@ class MediaStationPlugin implements RosePlugin {
               await ctx.host.ui.showModal<void>(
                 c.context,
                 title: MediaStationL10n.t('开启云端同步'),
-                builder: (BuildContext _) => SyncSetupDialog(
-                  syncManager: syncManager,
-                ),
+                builder: (BuildContext _) =>
+                    SyncSetupDialog(syncManager: syncManager),
               );
             },
           ),
@@ -546,6 +557,9 @@ class MediaStationPlugin implements RosePlugin {
       );
     }
 
+    final session = StationSession(
+      MediaSearchController(netease: netease, bilibili: bilibili),
+    );
     ctx.own(
       Disposable.from(() {
         favoritesStore.onLocalMutated = null;
@@ -560,6 +574,8 @@ class MediaStationPlugin implements RosePlugin {
         batchService.dispose();
         favoritesStore.flush();
         favoritesStore.dispose();
+        session.playlist?.dispose();
+        session.search.dispose();
         requestService.dispose();
         historyStore.dispose();
         MediaStationL10n.detach();
@@ -567,20 +583,183 @@ class MediaStationPlugin implements RosePlugin {
     );
 
     // 1. 接管“点播影音”对话框
+    Widget panel(bool ownModal) => MediaStationDialog(
+          session: session,
+          ownModal: ownModal,
+          ctx: ctx,
+          netease: netease,
+          bilibili: bilibili,
+          linkResolver: linkResolver,
+          requestService: requestService,
+          batchService: batchService,
+          historyStore: historyStore,
+          favoritesStore: favoritesStore,
+          biliAuth: biliAuth,
+          syncManager: syncManager,
+        );
     ctx.slots.replace(
       'media.request.dialog',
-      (BuildContext context, Map<String, Object?> args) => MediaStationDialog(
-        ctx: ctx,
-        netease: netease,
-        bilibili: bilibili,
-        linkResolver: linkResolver,
-        requestService: requestService,
-        batchService: batchService,
-        historyStore: historyStore,
-        favoritesStore: favoritesStore,
-        biliAuth: biliAuth,
-        syncManager: syncManager,
+      (BuildContext context, Map<String, Object?> args) => panel(false),
+    );
+
+    bool opening = false;
+    final orb = StationOrbController(ctx);
+    session.onPanelChanged = orb.panelChanged;
+    ctx.own(Disposable.from(() {
+      session.onPanelChanged = null;
+      orb.dispose();
+    }));
+
+    final anchors = PanelAnchors();
+    anchors.register(ctx);
+    ctx.own(ctx.slots.wrap(
+      'room.media.actions',
+      (BuildContext context, Widget child, Map<String, Object?> args) =>
+          PlaybackFavoriteActions(playback: playback, child: child),
+    ));
+
+    // 快捷命令和浮层都可能处于 Navigator 上方，优先使用仍挂载的聊天页面。
+    Future<void> openStation(BuildContext context) async {
+      if (opening || session.active != null || orb.stopped) return;
+      final page = anchors.current();
+      final parent = page ?? context;
+      if (!parent.mounted) return;
+      opening = true;
+      bool built = false;
+      Widget buildPanel(BuildContext _) {
+        built = true;
+        return panel(true);
+      }
+
+      try {
+        final title = MediaStationL10n.t('点歌台');
+        try {
+          await ctx.host.ui
+              .showModal<void>(parent, title: title, builder: buildPanel);
+        } catch (error) {
+          if (!orb.stopped) ctx.log('点歌台 showModal 异常：$error');
+        }
+        // 弹窗已构建后返回代表正常关闭，绝不能再打开一次。
+        if (built || session.active != null || orb.stopped) return;
+        ctx.log(page == null ? '点歌台弹窗未构建，尝试宿主面板' : '聊天页弹窗未构建，尝试宿主面板');
+        final fallback = anchors.current() ?? context;
+        if (fallback.mounted) {
+          try {
+            await ctx.host.ui
+                .showPanel<void>(fallback, title: title, builder: buildPanel);
+          } catch (error) {
+            if (!orb.stopped) ctx.log('点歌台 showPanel 异常：$error');
+          }
+        }
+        if (!built && !orb.stopped && session.active == null) {
+          ctx.host.ui.toast(MediaStationL10n.t('点歌台未能打开，请在聊天室重试或使用“点播影音”'));
+        }
+      } finally {
+        opening = false;
+      }
+    }
+
+    ctx.own(ctx.slots.add(
+        Slots.overlay,
+        OverlayContribution(
+          id: 'station_orb',
+          builder: (BuildContext _) => StationOrb(
+              controller: orb,
+              onOpen: (BuildContext context) => openStation(context)),
+        )));
+    ctx.own(ctx.slots.add(
+        Slots.paletteCommands,
+        RoseCommand(
+          id: 'reset_orb',
+          icon: RoseIcons.musicNote,
+          title: MediaStationL10n.t('重置悬浮球位置'),
+          when: (RoseCommandContext _) => false,
+          run: (RoseCommandContext _) async {
+            await orb.reset();
+          },
+        )));
+    ctx.listen(ctx.settings.changes, (String key) {
+      if (key.startsWith('orb')) orb.refresh();
+    });
+
+    int lastPress = 0;
+    ctx.own(
+      ctx.slots.add(
+        Slots.paletteCommands,
+        RoseCommand(
+          id: 'media_station_toggle',
+          title: MediaStationL10n.t('打开或关闭点歌台'),
+          icon: RoseIcons.search,
+          run: (RoseCommandContext c) async {
+            final now = DateTime.now().millisecondsSinceEpoch;
+            final gap = now - lastPress;
+            lastPress = now;
+            if (gap >= 0 && gap < 1050) return;
+            final active = session.active;
+            if (active != null) {
+              if (session.canClose &&
+                  active.mounted &&
+                  Navigator.canPop(active)) {
+                session.canClose = false;
+                try {
+                  final popped = await Navigator.maybePop(active);
+                  if (!popped && session.active == active && active.mounted) {
+                    session.canClose = true;
+                  }
+                } catch (error) {
+                  if (session.active == active && active.mounted) {
+                    session.canClose = true;
+                  }
+                  ctx.log('点歌台关闭失败：$error');
+                }
+              }
+              return;
+            }
+            await openStation(c.context);
+          },
+        ),
       ),
+    );
+    Disposable? shortcut;
+    void bindShortcut() {
+      shortcut?.dispose();
+      shortcut = null;
+      if (!_readBoolSetting(ctx.settings, 'quickEnabled', true)) return;
+      lastPress = 0;
+      String binding = 'Alt+K';
+      try {
+        final saved = ctx.settings.get<Object?>('quickKey');
+        if (saved is String) {
+          binding = saved;
+        } else if (saved == null && ctx.settings.export().containsKey('quickKey')) {
+          // 已明确清除的快捷键不得借用默认值重新占用键位。
+          return;
+        }
+      } catch (_) {}
+      final activator = stationShortcut(binding);
+      if (activator == null) {
+        if (binding.trim().isNotEmpty) ctx.log('点歌台快捷键格式无法识别，请在快捷操作中重新录入');
+        return;
+      }
+      shortcut = ctx.slots.add(
+        Slots.shortcuts,
+        ShortcutContribution(
+          id: 'media_station_key',
+          label: MediaStationL10n.t('打开或关闭点歌台'),
+          commandId: 'media_station_toggle',
+          defaultActivator: activator,
+        ),
+      );
+    }
+
+    bindShortcut();
+    ctx.listen(ctx.settings.changes, (String key) {
+      if (key == 'quickEnabled' || key == 'quickKey') bindShortcut();
+    });
+    ctx.own(
+      Disposable.from(() {
+        shortcut?.dispose();
+      }),
     );
 
     registerStaticCommands();
@@ -643,11 +822,7 @@ class MediaStationPlugin implements RosePlugin {
     return fallback;
   }
 
-  static int _readIntSetting(
-    RoseSettings settings,
-    String key,
-    int fallback,
-  ) {
+  static int _readIntSetting(RoseSettings settings, String key, int fallback) {
     try {
       final v = settings.get(key);
       if (v is int) return v;

@@ -328,7 +328,7 @@ class LinkResolver {
     }
 
     if (kind == 'playlist') {
-      final detail = await netease.api.playlistDetail(targetId);
+      final detail = await netease.api.pagedPlaylistDetail(targetId);
       return ResolvedLink(
         label: MediaStationL10n.t('网易云歌单'),
         item: detail.item,

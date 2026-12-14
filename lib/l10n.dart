@@ -265,7 +265,16 @@ class MediaStationL10n {
   /// 繁體中文（台灣慣用語）完整譯文表。
   static const Map<String, String> zhTwStrings = <String, String>{
     // Manifest & Metadata
+    '批量点播': '批量點播',
+    '退出批量': '退出批量',
+    '歌曲不可用': '歌曲不可用',
+    '歌曲加载失败': '歌曲載入失敗',
+    '歌单暂无歌曲': '歌單暫無歌曲',
+    '无法识别当前歌曲的网易云 ID，请在点歌台搜索后收藏': '無法辨識目前歌曲的網易雲 ID，請在點歌台搜尋後收藏',
     '点歌台': '點歌台',
+    '点歌台未能打开，请在聊天室重试或使用“点播影音”': '點歌台未能開啟，請在聊天室重試或使用「點播影音」',
+    '重置悬浮球位置': '重設懸浮球位置',
+    '打开或关闭点歌台': '開啟或關閉點歌台',
     '接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。':
         '接管「點播影音」：網易雲與嗶哩嗶哩搜尋、收藏、批次點播。',
     '铭（原作）· 客户端移植': '銘（原作）· 用戶端移植',
@@ -365,6 +374,8 @@ class MediaStationL10n {
 
     // Main Dialog & Tabs
     '搜索': '搜尋',
+    '收藏歌曲': '收藏歌曲',
+    '已收藏': '已收藏',
     '收藏': '收藏',
     '链接': '連結',
     '已收藏《{title}》': '已收藏《{title}》',
@@ -422,7 +433,6 @@ class MediaStationL10n {
     '共 {count}P': '共 {count}P',
     '返回搜索结果': '返回搜尋結果',
     '取消收藏': '取消收藏',
-    '加载更多（剩余 {count} 首）': '載入更多（剩餘 {count} 首）',
     '已选 {count} 首': '已選 {count} 首',
     '取消全选': '取消全選',
     '全选': '全選',
@@ -484,7 +494,7 @@ class MediaStationL10n {
     '这张歌单正在点播中': '這張歌單正在點播中',
     '已有批量任务正在进行，请先停止': '已有批次任務正在進行，請先停止',
     '当前无法点播': '目前無法點播',
-    '已跳过 {count} 首无版权曲目': '已跳過 {count} 首無版權曲目',
+    '已跳过 {count} 首不可用歌曲': '已跳過 {count} 首無法播放的歌曲',
     '不支持的数据源：{source}': '不支援的資料來源：{source}',
     '已点播《{title}》': '已點播《{title}》',
 
@@ -625,7 +635,16 @@ class MediaStationL10n {
   /// English (en_US) complete translation table.
   static const Map<String, String> enUsStrings = <String, String>{
     // Manifest & Metadata
+    '批量点播': 'Batch',
+    '退出批量': 'Exit batch',
+    '歌曲不可用': 'Song unavailable',
+    '歌曲加载失败': 'Failed to load songs',
+    '歌单暂无歌曲': 'Empty playlist',
+    '无法识别当前歌曲的网易云 ID，请在点歌台搜索后收藏': 'No NetEase song ID available. Search in Media Station to save this song.',
     '点歌台': 'Media Station',
+    '点歌台未能打开，请在聊天室重试或使用“点播影音”': 'Cannot open Media Station. Retry in a chat room or use Request Media.',
+    '重置悬浮球位置': 'Reset floating button position',
+    '打开或关闭点歌台': 'Toggle Media Station',
     '接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。':
         'Replaces Request Media with NetEase Cloud Music & Bilibili search, favorites, and batch requests.',
     '铭（原作）· 客户端移植': 'Ming (Original) · Client Port',
@@ -728,6 +747,8 @@ class MediaStationL10n {
 
     // Main Dialog & Tabs
     '搜索': 'Search',
+    '收藏歌曲': 'Save song',
+    '已收藏': 'Saved',
     '收藏': 'Favorites',
     '链接': 'Link',
     '已收藏《{title}》': 'Added "{title}" to favorites',
@@ -786,7 +807,6 @@ class MediaStationL10n {
     '共 {count}P': '{count} parts',
     '返回搜索结果': 'Back to results',
     '取消收藏': 'Remove favorite',
-    '加载更多（剩余 {count} 首）': 'Load more ({count} remaining)',
     '已选 {count} 首': '{count} selected',
     '取消全选': 'Deselect All',
     '全选': 'Select All',
@@ -851,7 +871,7 @@ class MediaStationL10n {
     '已有批量任务正在进行，请先停止':
         'Another batch task is already running; please stop it first',
     '当前无法点播': 'Cannot request media right now',
-    '已跳过 {count} 首无版权曲目': 'Skipped {count} unavailable tracks',
+    '已跳过 {count} 首不可用歌曲': 'Skipped {count} unavailable tracks',
     '不支持的数据源：{source}': 'Unsupported media source: {source}',
     '已点播《{title}》': 'Requested "{title}"',
 

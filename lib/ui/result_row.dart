@@ -18,8 +18,14 @@ class MediaResultRow extends StatelessWidget {
     this.showFavoriteButton = false,
     this.isFavorite = false,
     this.onToggleFavorite,
+    this.leading,
+    this.favoriteAction,
+    this.unavailable = false,
   });
 
+  final Widget? leading;
+  final Widget? favoriteAction;
+  final bool unavailable;
   final MediaItem item;
   final String requestStatus;
   final void Function() onPrimaryTap;
@@ -32,8 +38,9 @@ class MediaResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = RoseTheme.colorsOf(context);
-    final isVideoRow =
-        item.isVideo || item.kind == MediaItemKind.video || item.kind == MediaItemKind.live;
+    final isVideoRow = item.isVideo ||
+        item.kind == MediaItemKind.video ||
+        item.kind == MediaItemKind.live;
     final rowHeight = isVideoRow ? 64.0 : 56.0;
     final thumbW = isVideoRow ? 72.0 : 40.0;
     final thumbH = isVideoRow ? 44.0 : 40.0;
@@ -58,6 +65,12 @@ class MediaResultRow extends StatelessWidget {
       );
     }
     final subtitleText = subtitleParts.join(' · ');
+    final subtitleStyle =
+        TextStyle(fontSize: 12, color: colors.onSurfaceVariant);
+    final showDuration = item.kind == MediaItemKind.song &&
+        item.author.isNotEmpty &&
+        durText.isNotEmpty &&
+        subtitleParts.length == 2;
 
     final Widget thumb = ClipRRect(
       borderRadius: BorderRadius.circular(8),
@@ -96,6 +109,7 @@ class MediaResultRow extends StatelessWidget {
           height: rowHeight,
           child: Row(
             children: <Widget>[
+              if (leading != null) leading!,
               thumb,
               const SizedBox(width: 12),
               Expanded(
@@ -143,20 +157,44 @@ class MediaResultRow extends StatelessWidget {
                     ),
                     if (subtitleText.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 2),
-                      Text(
-                        subtitleText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
+                      // 给时长保留空间，窄屏或批量模式下只省略过长的歌手名。
+                      if (showDuration)
+                        LayoutBuilder(builder:
+                            (BuildContext context, BoxConstraints box) {
+                          final reserve = durText.length > 5 ? 66.0 : 48.0;
+                          final nameWidth = box.maxWidth > reserve * 2
+                              ? box.maxWidth - reserve
+                              : box.maxWidth * 0.5;
+                          return Row(children: <Widget>[
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: nameWidth),
+                              child: Text(item.author,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: subtitleStyle),
+                            ),
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child:
+                                    Text(' · $durText', style: subtitleStyle),
+                              ),
+                            ),
+                          ]);
+                        })
+                      else
+                        Text(subtitleText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: subtitleStyle),
                     ],
                   ],
                 ),
               ),
-              if (showFavoriteButton &&
+              if (favoriteAction != null)
+                favoriteAction!
+              else if (showFavoriteButton &&
                   item.isFavoritable &&
                   onToggleFavorite != null) ...<Widget>[
                 Tooltip(
@@ -167,7 +205,8 @@ class MediaResultRow extends StatelessWidget {
                     icon: Icon(
                       isFavorite ? RoseIcons.star : RoseIcons.starBorder,
                       size: 18,
-                      color: isFavorite ? colors.primary : colors.onSurfaceVariant,
+                      color:
+                          isFavorite ? colors.primary : colors.onSurfaceVariant,
                     ),
                     onPressed: onToggleFavorite,
                   ),
@@ -183,6 +222,18 @@ class MediaResultRow extends StatelessWidget {
   }
 
   Widget _buildPrimaryAction(RoseColors colors) {
+    if (unavailable) {
+      return SizedBox(
+        width: 40,
+        height: 40,
+        child: Center(
+            child: Text(MediaStationL10n.t('无版权'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    TextStyle(fontSize: 11, color: colors.onSurfaceVariant))),
+      );
+    }
     if (requestStatus == RequestStatus.busy) {
       return const SizedBox(
         width: 40,

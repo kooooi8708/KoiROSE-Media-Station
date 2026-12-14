@@ -234,10 +234,30 @@ class NeteaseApi {
     return out;
   }
 
-  /// 获取歌单详情与曲目。
-  Future<MediaCollectionDetail> playlistDetail(String id) async {
+  /// 收藏随机播放和范围选择仍沿用原有的请求方式。
+  Future<MediaCollectionDetail> playlistDetail(String id) =>
+      _playlistDetail(id, 100000);
+
+  /// 歌单详情页首屏只请求一页歌曲信息。
+  Future<MediaCollectionDetail> pagedPlaylistDetail(String id) async {
+    // v6 通常返回完整的 trackIds，n 仅控制随响应附带的歌曲详情。
+    final detail = await _playlistDetail(id, 10);
+    final count = detail.item.trackCount ?? 0;
+    if (count <= detail.trackIds.length || count <= detail.tracks.length) {
+      return detail;
+    }
+    // 兼容把 ID 索引一起截断的接口。保留可访问的部分，禁止凭歌曲总数虚构 ID。
+    try {
+      final full = await _playlistDetail(id, count);
+      if (full.trackIds.length > detail.trackIds.length ||
+          full.tracks.length > detail.tracks.length) return full;
+    } catch (_) {}
+    return detail;
+  }
+
+  Future<MediaCollectionDetail> _playlistDetail(String id, int limit) async {
     final uri = Uri.parse(
-      'https://music.163.com/api/v6/playlist/detail?id=${Uri.encodeQueryComponent(id)}&n=100000&s=8',
+      'https://music.163.com/api/v6/playlist/detail?id=${Uri.encodeQueryComponent(id)}&n=$limit&s=8',
     );
     final data = await _getJson(uri);
     final pl = _asMap(data['playlist']);

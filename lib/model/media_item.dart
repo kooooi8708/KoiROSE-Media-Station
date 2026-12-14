@@ -181,7 +181,7 @@ class MediaCollectionDetail {
   final List<MediaItem> tracks;
   final String description;
 
-  /// 歌单全部曲目 ID（用于超过首批 100 首时的懒加载补全）。
+  /// 歌单全部曲目 ID（用于按页补全未返回的曲目）。
   final List<String> trackIds;
 }
 

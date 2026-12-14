@@ -10,6 +10,7 @@ import '../model/media_item.dart';
 import '../sources/bilibili/bilibili_source.dart';
 import '../sources/netease/netease_source.dart';
 import 'history_store.dart';
+import 'playlist_controller.dart';
 import 'request_service.dart';
 
 /// 批量点播任务阶段常量。
@@ -264,11 +265,55 @@ class BatchService extends ChangeNotifier {
     String description = '',
     bool shuffle = false,
   }) async {
-    if (selectedTracks.isEmpty) return false;
+    final queue = shuffle
+        ? fisherYatesShuffle<MediaItem>(selectedTracks, _random)
+        : List<MediaItem>.from(selectedTracks);
+    return _start(
+      collectionKey: collectionKey,
+      collectionTitle: collectionTitle,
+      allPlayableSelected: allPlayableSelected,
+      description: description,
+      total: queue.length,
+      resolve: (int index) async => queue[index],
+    );
+  }
 
-    // 只选了一项时等同于单曲点播
-    if (selectedTracks.length == 1) {
-      return await requestService.requestItem(selectedTracks.first);
+  /// 生成独立的提交快照。哪怕之后退出批量模式，后台任务也不再读勾选状态。
+  Future<bool> startPlaylist(PlaylistController playlist) {
+    final ids = playlist.selection();
+    final queue = playlist.queue(
+        playlist.shuffle ? fisherYatesShuffle<String>(ids, _random) : ids);
+    return _start(
+      collectionKey: playlist.detail.item.key,
+      collectionTitle: playlist.detail.item.title,
+      allPlayableSelected: playlist.allSelected,
+      description: playlist.detail.description,
+      total: ids.length,
+      resolve: queue.resolve,
+    );
+  }
+
+  Future<bool> _start({
+    required String collectionKey,
+    required String collectionTitle,
+    required bool allPlayableSelected,
+    required String description,
+    required int total,
+    required Future<MediaItem?> Function(int) resolve,
+  }) async {
+    if (total <= 0 || _disposed) return false;
+    if (total == 1) {
+      try {
+        final song = await resolve(0);
+        if (_disposed) return false;
+        if (song != null && !song.noCopyright) {
+          return await requestService.requestItem(song);
+        }
+        host.ui.toast(MediaStationL10n.t('歌曲不可用'));
+      } catch (_) {
+        if (!_disposed) host.ui.toast(MediaStationL10n.t('歌曲加载失败'));
+      }
+      return false;
     }
 
     // 去重检查
@@ -291,12 +336,9 @@ class BatchService extends ChangeNotifier {
       return false;
     }
 
-    final queue = shuffle
-        ? fisherYatesShuffle<MediaItem>(selectedTracks, _random)
-        : List<MediaItem>.from(selectedTracks);
     final taskTitle = buildTaskTitle(
       collectionTitle: collectionTitle,
-      selectedCount: queue.length,
+      selectedCount: total,
       allPlayableSelected: allPlayableSelected,
     );
 
@@ -304,7 +346,7 @@ class BatchService extends ChangeNotifier {
     _active = BatchTaskState(
       collectionKey: collectionKey,
       title: taskTitle,
-      total: queue.length,
+      total: total,
       sent: 0,
       skipped: 0,
       phase: BatchPhase.preparing,
@@ -322,7 +364,7 @@ class BatchService extends ChangeNotifier {
       try {
         final summaryText = buildSummaryMessage(
           title: taskTitle,
-          total: queue.length,
+          total: total,
           description: description,
         );
         await host.message.sendPublic(summaryText);
@@ -332,20 +374,21 @@ class BatchService extends ChangeNotifier {
     }
 
     final handle = host.media.requestBatch(
-      queue.length,
+      total,
       (int index) async {
         if (_stopRequested || _disposed) return null;
-        if (index < 0 || index >= queue.length) return null;
-        final track = queue[index];
-        if (track.noCopyright) {
-          skippedCount++;
-          _updateActive(skipped: skippedCount);
-          return null;
-        }
-        if (_active != null && _active!.phase == BatchPhase.preparing) {
-          _updateActive(phase: BatchPhase.running);
-        }
+        if (index < 0 || index >= total) return null;
         try {
+          final track = await resolve(index);
+          if (_stopRequested || _disposed) return null;
+          if (track == null || track.noCopyright) {
+            skippedCount++;
+            _updateActive(skipped: skippedCount);
+            return null;
+          }
+          if (_active != null && _active!.phase == BatchPhase.preparing) {
+            _updateActive(phase: BatchPhase.running);
+          }
           final req = await _resolveTrack(track, announce: itemAnnounce);
           if (_stopRequested || _disposed) return null;
           requestService.rememberSelfRequest(req);
@@ -378,7 +421,7 @@ class BatchService extends ChangeNotifier {
     _watchCompletion(
       handle: handle,
       taskTitle: taskTitle,
-      total: queue.length,
+      total: total,
       useSummary: useSummary,
       getSent: () => handle.sent > sentCount ? handle.sent : sentCount,
       getSkipped: () => skippedCount,
@@ -438,9 +481,8 @@ class BatchService extends ChangeNotifier {
     }
 
     if (useSummary && finalSent < total) {
-      final shouldSendCorrection = _stopRequested ||
-          err != null ||
-          finalSent == 0;
+      final shouldSendCorrection =
+          _stopRequested || err != null || finalSent == 0;
       if (shouldSendCorrection) {
         try {
           final correction = buildCorrectionMessage(
@@ -468,7 +510,7 @@ class BatchService extends ChangeNotifier {
     if (finalSkipped > 0) {
       host.ui.toast(
         MediaStationL10n.trf(
-          '已跳过 {count} 首无版权曲目',
+          '已跳过 {count} 首不可用歌曲',
           <String, String>{'count': '$finalSkipped'},
         ),
       );

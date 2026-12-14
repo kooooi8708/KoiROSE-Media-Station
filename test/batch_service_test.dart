@@ -9,6 +9,7 @@ import 'package:media_station/services/batch_service.dart';
 import 'package:media_station/services/favorites_store.dart';
 import 'package:media_station/services/history_store.dart';
 import 'package:media_station/services/request_service.dart';
+import 'package:media_station/services/search_controller.dart';
 import 'package:media_station/sources/bilibili/bilibili_api.dart';
 import 'package:media_station/sources/bilibili/bilibili_source.dart';
 import 'package:media_station/sources/link_resolver.dart';
@@ -354,6 +355,9 @@ void main() {
       Widget buildDialog() => MaterialApp(
             home: Scaffold(
               body: MediaStationDialog(
+                ownModal: false,
+                session: StationSession(
+                    MediaSearchController(netease: netease, bilibili: bilibili)),
                 ctx: ctx,
                 netease: netease,
                 bilibili: bilibili,
