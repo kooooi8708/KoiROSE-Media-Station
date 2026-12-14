@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "name": "kooooi8708 · 点歌台",
-  "description": "",
-  "updatedAt": "2026-12-14T11:01:51.617079Z",
+  "name": "KoiROSE插件库",
+  "description": "为 KoiROSE 提供实用、有趣的扩展插件。",
+  "updatedAt": "2026-12-14T11:22:56.495185Z",
   "extensions": [
     {
       "id": "imw.media-station",
@@ -235,6 +235,206 @@
           "platforms": null,
           "publishedAt": "2026-12-14T11:01:51.622647Z",
           "changelog": "黑猫悬浮球、Alt+K、面板记忆、歌单分页与音乐面板收藏。"
+        }
+      ]
+    },
+    {
+      "id": "custom.auto-repeater",
+      "name": "自动复读姬",
+      "author": "KoiROSE Community",
+      "description": "自动检测对话上下文中被别人复读过至少 3 次的话并自动发出去，内置系统进出房消息过滤、断线重连历史包免疫与同句冷却，拒绝左脚踩右脚上天。",
+      "icon": "repeat",
+      "category": "工具",
+      "homepage": "https://github.com/KoiROSE-Open-Source/KoiROSE",
+      "locales": {
+        "zh_TW": {
+          "自动复读姬": "自動複讀姬",
+          "自动检测对话上下文中被别人复读过至少 3 次的话并自动发出去，内置同句冷却、消费标记与全局限流，拒绝左脚踩右脚上天。": "自動偵測對話上下文中被別人複讀過至少 3 次的話並自動發出去，內建同句冷卻、消費標記與全域限流，拒絕左腳踩右腳上天。",
+          "切换自动复读开关": "切換自動複讀開關",
+          "清空复读计数与冷却记录": "清空複讀計數與冷卻紀錄",
+          "核心复读规则": "核心複讀規則",
+          "开启自动复读": "開啟自動複讀",
+          "生效会话范围": "生效對話範圍",
+          "触发复读所需次数": "觸發複讀所需次數",
+          "上下文检测窗口条数": "上下文偵測視窗條數",
+          "复读匹配模式": "複讀比對模式",
+          "要求至少 2 名不同用户参与": "要求至少 2 名不同使用者參與",
+          "防左脚踩右脚保护（冷却与熔断）": "防左腳踩右腳保護（冷卻與熔斷）",
+          "同一句话复读冷却时间": "同一句話複讀冷卻時間",
+          "全局复读最小间隔": "全域複讀最小間隔",
+          "发送延迟时间": "傳送延遲時間",
+          "禁止连续两次复读同一句话": "禁止連續兩次複讀同一句話",
+          "过滤与提醒": "過濾與提醒",
+          "单条复读最大字数": "單條複讀最大字數",
+          "忽略大小写与多余空格差异": "忽略大小寫與多餘空白差異",
+          "禁复读屏蔽词": "禁複讀封鎖詞",
+          "触发复读时弹出轻提示": "觸發複讀時彈出輕提示",
+          "维护操作": "維護操作",
+          "重置复读上下文与冷却记录": "重設複讀上下文與冷卻紀錄",
+          "立即清空": "立即清空"
+        },
+        "en_US": {
+          "自动复读姬": "Auto Repeater",
+          "自动检测对话上下文中被别人复读过至少 3 次的话并自动发出去，内置同句冷却、消费标记与全局限流，拒绝左脚踩右脚上天。": "Automatically detects phrases repeated at least 3 times by others in chat context and echoes them, with per-phrase cooldown and anti-loop protection.",
+          "切换自动复读开关": "Toggle Auto Repeater",
+          "清空复读计数与冷却记录": "Reset Repeater Context & Cooldowns",
+          "核心复读规则": "Core Repeat Rules",
+          "开启自动复读": "Enable Auto Repeat",
+          "生效会话范围": "Conversation Scope",
+          "触发复读所需次数": "Minimum Repeat Count",
+          "上下文检测窗口条数": "Context Window Size",
+          "复读匹配模式": "Match Mode",
+          "要求至少 2 名不同用户参与": "Require At Least 2 Distinct Senders",
+          "防左脚踩右脚保护（冷却与熔断）": "Anti-Loop & Cooldown Protection",
+          "同一句话复读冷却时间": "Same-Phrase Cooldown",
+          "全局复读最小间隔": "Global Minimum Repeat Interval",
+          "发送延迟时间": "Send Delay",
+          "禁止连续两次复读同一句话": "Block Repeating Same Phrase Twice in a Row",
+          "过滤与提醒": "Filters & Notifications",
+          "单条复读最大字数": "Max Message Length",
+          "忽略大小写与多余空格差异": "Ignore Case & Extra Spaces",
+          "禁复读屏蔽词": "Blocked Keywords",
+          "触发复读时弹出轻提示": "Show Toast on Auto Repeat",
+          "维护操作": "Maintenance",
+          "重置复读上下文与冷却记录": "Reset Context & Cooldown History",
+          "立即清空": "Reset Now"
+        }
+      },
+      "versions": [
+        {
+          "version": "1.0.2",
+          "channel": "stable",
+          "api": "^1.0.0",
+          "url": "https://raw.githubusercontent.com/kooooi8708/KoiROSE-Media-Station/subscription/packages/custom.auto-repeater-1.0.2.rosex",
+          "sha256": "0eb462fa2f9cd87c82d0f8b2827099e0f5be23e663b678c172bcf3ff64ae55d6",
+          "size": 198228,
+          "permissions": [
+            "message.read",
+            "message.send",
+            "room.read"
+          ],
+          "netHosts": [],
+          "platforms": null,
+          "publishedAt": "2026-12-14T11:22:41.632906Z",
+          "changelog": "首次收录至 KoiROSE插件库"
+        }
+      ]
+    },
+    {
+      "id": "custom.voice-to-text",
+      "name": "语音转文字",
+      "author": "KoiROSE Community",
+      "description": "免 API Key 开箱即用：看到别人发的语音消息自动在下方转成文字（内置阿里魔搭 SenseVoice 免费直连通道，同时支持右键手动转写与工具面板）。",
+      "icon": "volume_up",
+      "category": "工具",
+      "homepage": "https://github.com/KoiROSE-Open-Source/KoiROSE",
+      "locales": {
+        "zh_TW": {
+          "语音转文字": "語音轉文字",
+          "免 API Key 开箱即用：看到别人发的语音消息自动在下方转成文字（内置阿里魔搭 SenseVoice 免费直连通道，同时支持右键手动转写与工具面板）。": "免 API Key 開箱即用：看到別人發的語音訊息自動在下方轉成文字（內建阿里魔搭 SenseVoice 免費直連通道，同時支援右鍵手動轉寫與工具面板）。",
+          "切换语音自动转文字": "切換語音自動轉文字",
+          "清空语音转写缓存": "清空語音轉寫快取",
+          "自动转写（开箱即用）": "自動轉寫（開箱即用）",
+          "看到/收到语音消息自动转文字": "看到/收到語音訊息自動轉文字",
+          "自动转写范围": "自動轉寫範圍",
+          "自动转写时跳过自己发的语音": "自動轉寫時跳過自己發的語音",
+          "识别偏好": "辨識偏好",
+          "识别语种提示": "辨識語種提示",
+          "识别通道与高级可选配置": "辨識通道與進階可選設定",
+          "语音识别通道": "語音辨識通道",
+          "音频传输方式": "音訊傳輸方式",
+          "自定义 API Key（选填，留空即使用免费免 Key 通道）": "自訂 API Key（選填，留空即使用免費免 Key 通道）",
+          "自定义模型名称（选填，留空自动匹配）": "自訂模型名稱（選填，留空自動匹配）",
+          "缓存与维护": "快取與維護",
+          "清空已转写缓存": "清空已轉寫快取",
+          "清空": "清空"
+        },
+        "en_US": {
+          "语音转文字": "Voice to Text",
+          "免 API Key 开箱即用：看到别人发的语音消息自动在下方转成文字（内置阿里魔搭 SenseVoice 免费直连通道，同时支持右键手动转写与工具面板）。": "Zero API Key required: automatically transcribe visible and incoming voice messages below chat bubbles using built-in free SenseVoice ASR.",
+          "切换语音自动转文字": "Toggle Auto Voice-to-Text",
+          "清空语音转写缓存": "Clear Voice Transcription Cache",
+          "自动转写（开箱即用）": "Auto Transcription (Zero-Config)",
+          "看到/收到语音消息自动转文字": "Auto-transcribe visible & incoming voice messages",
+          "自动转写范围": "Auto-transcribe Scope",
+          "自动转写时跳过自己发的语音": "Skip own voice messages when auto-transcribing",
+          "识别偏好": "Recognition Preferences",
+          "识别语种提示": "Language Hint",
+          "识别通道与高级可选配置": "ASR Channel & Optional Advanced Settings",
+          "语音识别通道": "ASR Channel",
+          "音频传输方式": "Audio Delivery Mode",
+          "自定义 API Key（选填，留空即使用免费免 Key 通道）": "Custom API Key (Optional, leave blank for free built-in ASR)",
+          "自定义模型名称（选填，留空自动匹配）": "Custom Model Name (Optional)",
+          "缓存与维护": "Cache & Maintenance",
+          "清空已转写缓存": "Clear Transcription Cache",
+          "清空": "Clear"
+        }
+      },
+      "versions": [
+        {
+          "version": "2.0.2",
+          "channel": "stable",
+          "api": "^1.0.0",
+          "url": "https://raw.githubusercontent.com/kooooi8708/KoiROSE-Media-Station/subscription/packages/custom.voice-to-text-2.0.2.rosex",
+          "sha256": "8939c871c1711f9138131dcb2f01feb7262f7d406f4f1b6cecf5dd51acb3c268",
+          "size": 205419,
+          "permissions": [
+            "message.read",
+            "message.render",
+            "message.send",
+            "net",
+            "clipboard.write"
+          ],
+          "netHosts": [
+            "iic-sensevoice.ms.show",
+            "*.ms.show",
+            "funaudiollm-sensevoice.hf.space",
+            "*.hf.space",
+            "isv-data.oss-cn-hangzhou.aliyuncs.com",
+            "dashscope.oss-cn-beijing.aliyuncs.com",
+            "a.iirose.com",
+            "r.iirose.com",
+            "f.iirose.com",
+            "s.iirose.com",
+            "m.iirose.com",
+            "*.iirose.com",
+            "api.siliconflow.cn",
+            "dashscope.aliyuncs.com",
+            "dashscope-intl.aliyuncs.com",
+            "api.openai.com"
+          ],
+          "platforms": null,
+          "publishedAt": "2026-12-14T11:22:42.240849Z",
+          "changelog": "首次收录至 KoiROSE插件库"
+        }
+      ]
+    },
+    {
+      "id": "koi.remark",
+      "name": "用户备注",
+      "author": "",
+      "description": "KoiRemark · 按账号保存本地用户备注，支持 iiroseForge JSON 备份。",
+      "category": "工具",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "channel": "stable",
+          "api": "^1.2.0",
+          "url": "https://raw.githubusercontent.com/kooooi8708/KoiROSE-Media-Station/subscription/packages/koi.remark-1.0.1.rosex",
+          "sha256": "739cf142eb2b513258099768ec13a76511defb1faad3e479c9835b750793e1b8",
+          "size": 185037,
+          "permissions": [
+            "ui.decorate",
+            "user.read",
+            "clipboard.write"
+          ],
+          "netHosts": [],
+          "platforms": [
+            "windows",
+            "android"
+          ],
+          "publishedAt": "2026-12-14T11:22:42.767238Z",
+          "changelog": "首次收录至 KoiROSE插件库"
         }
       ]
     }
