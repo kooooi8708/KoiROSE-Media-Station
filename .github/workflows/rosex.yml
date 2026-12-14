@@ -1,59 +1,18 @@
-name: Update signed KoiROSE subscription
+name: Publish KoiRemark 1.2.1 release files
 on:
-  release:
-    types: [published]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "verify 仅检查签名与密钥，或填写正式 Release 标签（插件ID-vX.Y.Z）"
-        required: true
-        default: verify
-        type: string
 permissions:
   contents: write
-concurrency:
-  group: rosex-subscription
-  cancel-in-progress: false
 jobs:
-  publish:
-    if: github.repository == 'kooooi8708/KoiROSE-Media-Station' && !github.event.release.prerelease
+  release:
+    if: github.repository == 'kooooi8708/KoiROSE-Media-Station' && github.ref == 'refs/heads/publish/koi-remark-121'
     runs-on: ubuntu-24.04
-    env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: subscription
-          fetch-depth: 1
-      - name: Prepare verification
-        run: |
-          /usr/bin/python3 -c 'import cryptography' || sudo apt-get install -y python3-cryptography
-          /usr/bin/python3 verify.py
-      - name: Download exactly one stable release package
-        if: env.TAG != 'verify'
+          persist-credentials: false
+      - run: sha256sum --check SHA256SUMS
+      - name: Publish verified assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$TAG" =~ ^([a-z0-9]+([._-][a-z0-9]+)*-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release view "$TAG" --json isDraft,isPrerelease,body,assets > "$RUNNER_TEMP/release.json"
-          jq -e '(.isDraft or .isPrerelease | not) and ([.assets[].name | select(endswith(".rosex"))] | length == 1)' "$RUNNER_TEMP/release.json"
-          jq -r '.body // ""' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/notes"
-          gh release download "$TAG" --pattern '*.rosex' --output "$RUNNER_TEMP/plugin.rosex"
-      - name: Validate signing key and publish a signed snapshot
-        env:
-          ROSEX_SIGNING_KEY: ${{ secrets.ROSEX_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$ROSEX_SIGNING_KEY"
-          /usr/bin/python3 publish.py "$TAG" "$RUNNER_TEMP/plugin.rosex" "$RUNNER_TEMP/notes"
-      - name: Push signed subscription atomically
-        if: env.TAG != 'verify'
-        run: |
-          set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add index.json index.json.sig packages/
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Publish $TAG to KoiROSE plugin library"
-          git push origin HEAD:refs/heads/subscription
+        run: gh release create koi.remark-v1.2.1 koi.remark-1.2.1.rosex KoiRemark-1.2.1-source.zip --target "$GITHUB_SHA" --title "KoiRemark 用户备注 1.2.1" --notes-file release-notes.md --latest=false
