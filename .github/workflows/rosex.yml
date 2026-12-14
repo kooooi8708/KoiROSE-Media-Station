@@ -5,8 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published stable release tag (vX.Y.Z)
+        description: "verify 仅检查签名与密钥，或填写正式 Release 标签（插件ID-vX.Y.Z）"
         required: true
+        default: verify
         type: string
 permissions:
   contents: write
@@ -24,31 +25,35 @@ jobs:
         with:
           ref: subscription
           fetch-depth: 1
-      - name: Download published stable package
+      - name: Prepare verification
+        run: |
+          /usr/bin/python3 -c 'import cryptography' || sudo apt-get install -y python3-cryptography
+          /usr/bin/python3 verify.py
+      - name: Download exactly one stable release package
+        if: env.TAG != 'verify'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release view "$TAG" --json isDraft,isPrerelease,body > "$RUNNER_TEMP/release.json"
-          jq -e '(.isDraft or .isPrerelease) | not' "$RUNNER_TEMP/release.json"
+          [[ "$TAG" =~ ^([a-z0-9]+([._-][a-z0-9]+)*-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$TAG" --json isDraft,isPrerelease,body,assets > "$RUNNER_TEMP/release.json"
+          jq -e '(.isDraft or .isPrerelease | not) and ([.assets[].name | select(endswith(".rosex"))] | length == 1)' "$RUNNER_TEMP/release.json"
           jq -r '.body // ""' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/notes"
-          gh release download "$TAG" --pattern "imw.media-station-${TAG#v}.rosex" --dir "$RUNNER_TEMP"
-          /usr/bin/python3 -c 'import cryptography' || sudo apt-get install -y python3-cryptography
-      - name: Validate manifest and sign index
+          gh release download "$TAG" --pattern '*.rosex' --output "$RUNNER_TEMP/plugin.rosex"
+      - name: Validate signing key and publish a signed snapshot
         env:
           ROSEX_SIGNING_KEY: ${{ secrets.ROSEX_SIGNING_KEY }}
         run: |
           set -euo pipefail
           test -n "$ROSEX_SIGNING_KEY"
-          /usr/bin/python3 publish.py "$TAG" "$RUNNER_TEMP/imw.media-station-${TAG#v}.rosex" "$RUNNER_TEMP/notes"
-      - name: Verify and publish together
+          /usr/bin/python3 publish.py "$TAG" "$RUNNER_TEMP/plugin.rosex" "$RUNNER_TEMP/notes"
+      - name: Push signed subscription atomically
+        if: env.TAG != 'verify'
         run: |
           set -euo pipefail
-          /usr/bin/python3 verify.py
-          git add index.json index.json.sig "packages/imw.media-station-${TAG#v}.rosex"
-          if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Update signed Media Station subscription to $TAG"
+          git add index.json index.json.sig packages/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Publish $TAG to KoiROSE plugin library"
           git push origin HEAD:refs/heads/subscription

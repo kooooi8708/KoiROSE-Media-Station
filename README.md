@@ -1,5 +1,7 @@
 # KoiROSE 点歌台（KoiROSE-Media-Station）
 
+[KoiROSE插件库订阅地址与发布指南](SUBSCRIPTION.md)
+
 **KoiROSE** 官方第三方点歌台扩展（扩展 ID：`imw.media-station`），基于 [IIROSE-MEDIA-WEB](https://github.com/jingming295/IIROSE-MEDIA-WEB) 移植（已获原作者授权），安装后自动接管客户端的「点播影音」入口。
 
 ## 主要功能
