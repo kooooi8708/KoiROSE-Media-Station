@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "KoiROSE插件库",
   "description": "为 KoiROSE 提供实用、有趣的扩展插件。",
-  "updatedAt": "2026-12-14T12:48:43.830638Z",
+  "updatedAt": "2026-12-14T13:12:47.899273Z",
   "extensions": [
     {
       "id": "imw.media-station",
@@ -458,9 +458,46 @@
           ],
           "publishedAt": "2026-12-14T12:48:43.830638Z",
           "changelog": "KoiRemark 1.2.0 沿用 koi.remark。1.0.1 用户请先导出备份，直接更新，不要卸载。按账号读取原备注和显示模式，首次改写已有数据前保存快照。支持昵称备注、菜单编辑、资料卡原昵称和三种显示模式。\n\n使用 community.user-remarks 的 Beta 用户请先导出 JSON，停用 Beta，在正式版对应账号下选择「导入」。确认数据完整后再移除 Beta。\n\n新增消息读取、发送和房间读取权限。可选的「从旧版导入」仅在确认后向自己发送请求，在线 iiroseForge 会通过蔷薇服务器返回完整漫游配置。也可使用离线 JSON。支持 Windows 和 Android，要求宿主扩展 API ^1.2.0。"
+        },
+        {
+          "version": "1.2.1",
+          "channel": "stable",
+          "api": "^1.2.0",
+          "url": "https://raw.githubusercontent.com/kooooi8708/KoiROSE-Media-Station/subscription/packages/koi.remark-1.2.1.rosex",
+          "sha256": "da9624dd4eb8cb08dc5aff43bc43d4c5e029b41e460f2291b50578e367ba86bd",
+          "size": 209685,
+          "permissions": [
+            "message.read",
+            "message.send",
+            "room.read",
+            "user.read",
+            "clipboard.write",
+            "ui.decorate"
+          ],
+          "netHosts": [],
+          "platforms": [
+            "windows",
+            "android"
+          ],
+          "publishedAt": "2026-12-14T13:12:47.899273Z",
+          "changelog": "KoiRemark 1.2.1 新增繁体中文与英文，界面跟随 KoiROSE 语言切换。沿用插件 ID `koi.remark` 和原有账号数据，权限与 1.2.0 一致。建议先导出备份，直接更新，无需卸载。\n\n- 安装请选择 `koi.remark-1.2.1.rosex`。完整源码、构建说明和离线转换工具在 `KoiRemark-1.2.1-source.zip` 中。\n- 从用户菜单、消息操作或资料卡编辑备注。在「用户备注」中搜索、导出、导入或恢复备份。\n- 从 iiroseForge 迁移请选择「从旧版导入」，相同 UID 保留现有备注。在线拉取需要旧客户端同时登录同一账号，确认后旧端可能通过蔷薇服务器返回完整漫游配置。仅本地处理可用离线 JSON。\n- 支持 Windows 和 Android，要求扩展 API `^1.2.0`。本次通过 18 项模拟宿主及组件等测试，未进行双平台真机回归。"
         }
       ],
-      "icon": "label"
+      "icon": "label",
+      "locales": {
+        "zh_TW": {
+          "用户备注": "使用者備註",
+          "管理用户备注": "管理使用者備註",
+          "设置备注": "設定備註",
+          "按 UID 在本机显示备注昵称，支持用户菜单、资料卡、备注管理和旧版迁移。": "以 UID 在本機顯示備註暱稱，支援使用者選單、個人資料卡、備註管理及舊版移轉。"
+        },
+        "en_US": {
+          "用户备注": "User Remarks",
+          "管理用户备注": "Manage remarks",
+          "设置备注": "Set remark",
+          "按 UID 在本机显示备注昵称，支持用户菜单、资料卡、备注管理和旧版迁移。": "Show local remarks by UID, edit from profiles and menus, and import legacy remarks."
+        }
+      }
     }
   ],
   "publicKey": "ed25519:5B9Q4uUtcqZSdFBAx8482U_ZhteN722H8dHO_zRi03g"
