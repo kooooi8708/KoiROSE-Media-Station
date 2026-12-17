@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "KoiROSE插件库",
   "description": "为 KoiROSE 提供实用、有趣的扩展插件。",
-  "updatedAt": "2026-12-14T13:12:47.899273Z",
+  "updatedAt": "2026-12-17T07:33:59.584520Z",
   "extensions": [
     {
       "id": "imw.media-station",
@@ -496,6 +496,83 @@
           "管理用户备注": "Manage remarks",
           "设置备注": "Set remark",
           "按 UID 在本机显示备注昵称，支持用户菜单、资料卡、备注管理和旧版迁移。": "Show local remarks by UID, edit from profiles and menus, and import legacy remarks."
+        }
+      }
+    },
+    {
+      "id": "custom.auto-like-back",
+      "category": "工具",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "channel": "stable",
+          "api": "^1.0.0",
+          "url": "https://raw.githubusercontent.com/kooooi8708/KoiROSE-Media-Station/subscription/packages/custom.auto-like-back-1.0.0.rosex",
+          "sha256": "eafa9d2893d0e46b7d278483868071124345409621c2b746fcfaad06c59c9a4b",
+          "size": 193952,
+          "permissions": [
+            "wire.read",
+            "wire.write",
+            "room.read",
+            "user.read",
+            "message.read",
+            "notify"
+          ],
+          "netHosts": [],
+          "platforms": null,
+          "publishedAt": "2026-12-17T07:33:59.584520Z",
+          "changelog": "## ❤️ 自动回赞助手 v1.0.0\n\n首次发布，让回赞更轻松！\n\n### ✨ 功能介绍\n\n- 支持主页获赞后自动回赞\n- 支持帖子、动态获赞后自动回赞\n- 支持被关注后自动送赞（可选）\n- 支持自定义回赞附言\n- 支持延迟发送与排队处理\n- 支持每日去重，避免重复回赞\n- 支持屏蔽名单\n- 支持手动一键点赞\n- 支持查看回赞记录与统计\n- 支持快捷开启或关闭自动回赞\n\n### ⚠️ 使用提醒\n\n自动回赞默认开启，扩展会以你的身份发送点赞指令，请根据需要调整设置。"
+        }
+      ],
+      "name": "自动回赞助手",
+      "author": "KoiROSE Community",
+      "description": "当别人给你点赞（含主页点赞与帖子/动态获赞）后自动回赞对方，支持自定义回赞附言、延迟排队、每日防重与手动一键点赞。",
+      "homepage": "https://github.com/KoiROSE-Open-Source/KoiROSE",
+      "icon": "favorite",
+      "locales": {
+        "zh_TW": {
+          "自动回赞助手": "自動回讚助手",
+          "当别人给你点赞（含主页点赞与帖子/动态获赞）后自动回赞对方，支持自定义回赞附言、延迟排队、每日防重与手动一键点赞。": "當別人給你點讚（含主頁點讚與貼文/動態獲讚）後自動回讚對方，支援自訂回讚附言、延遲排隊、每日防重與手動一鍵點讚。",
+          "切换自动回赞开关": "切換自動回讚開關",
+          "清空今日已回赞记录": "清空今日已回讚紀錄",
+          "核心回赞设置": "核心回讚設定",
+          "开启自动回赞": "開啟自動回讚",
+          "帖子/动态获赞时也自动回赞": "貼文/動態獲讚時也自動回讚",
+          "被别人关注时也自动送赞": "被別人關注時也自動送讚",
+          "补回赞今日信箱中的未回赞记录": "補回讚今日信箱中的未回讚紀錄",
+          "自动回赞附言（备注）": "自動回讚附言（備註）",
+          "防风控与冷却保护": "防風控與冷卻保護",
+          "收到点赞后的回赞延迟": "收到點讚後的回讚延遲",
+          "连续回赞最小排队间隔": "連續回讚最小排隊間隔",
+          "过滤与提醒": "過濾與提醒",
+          "不自动回赞名单（用户名或 UID）": "不自動回讚名單（使用者名稱或 UID）",
+          "自动回赞时弹出轻提示": "自動回讚時彈出輕提示",
+          "自动回赞时发送系统通知": "自動回讚時傳送系統通知",
+          "维护操作": "維護操作",
+          "清空今日已回赞防重记录": "清空今日已回讚防重紀錄",
+          "立即清空": "立即清空"
+        },
+        "en_US": {
+          "自动回赞助手": "Auto Like Back",
+          "当别人给你点赞（含主页点赞与帖子/动态获赞）后自动回赞对方，支持自定义回赞附言、延迟排队、每日防重与手动一键点赞。": "Automatically likes back when someone likes your profile or posts, with custom notes, rate-limit queueing, daily deduplication, and one-click manual like.",
+          "切换自动回赞开关": "Toggle Auto Like Back",
+          "清空今日已回赞记录": "Clear Today's Liked Records",
+          "核心回赞设置": "Core Like-Back Settings",
+          "开启自动回赞": "Enable Auto Like Back",
+          "帖子/动态获赞时也自动回赞": "Auto Like Back on Post Likes",
+          "被别人关注时也自动送赞": "Auto Like on New Follower",
+          "补回赞今日信箱中的未回赞记录": "Catch Up Unliked Today's Mailbox Likes",
+          "自动回赞附言（备注）": "Auto Like-Back Note",
+          "防风控与冷却保护": "Rate Limit & Cooldown Protection",
+          "收到点赞后的回赞延迟": "Like-Back Delay",
+          "连续回赞最小排队间隔": "Minimum Queue Interval",
+          "过滤与提醒": "Filters & Notifications",
+          "不自动回赞名单（用户名或 UID）": "Blocked Users (Username or UID)",
+          "自动回赞时弹出轻提示": "Show Toast on Auto Like Back",
+          "自动回赞时发送系统通知": "Send System Notification on Auto Like Back",
+          "维护操作": "Maintenance",
+          "清空今日已回赞防重记录": "Clear Today's Deduplication Records",
+          "立即清空": "Clear Now"
         }
       }
     }
